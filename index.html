@@ -368,7 +368,7 @@
             Object.freeze({ code: 'COLEGA', discount: 40 }),
             Object.freeze({ code: 'FINDEDB', discount: 15 })
         ]);
-        const COLEGA_REQUIREMENT = 'COLEGA requiere exactamente dos agendas. El 40% se aplica únicamente al precio base de la de menor valor.';
+        const COLEGA_REQUIREMENT = 'COLEGA requiere exactamente dos agendas. El 40% se aplica a la agenda de menor precio base y sus agregados propios. Remeras y librería quedan excluidas.';
 
         const STATIONERY_PRODUCTS = [
             { id: 'pack-1', name: 'Pack 1', price: 5000, description: '10 tizas blancas + 10 tizas color surtido, marca GIOTTO hipoalergénicas.' },
@@ -769,7 +769,7 @@
             list.innerHTML = '';
             CATALOG.cupones.forEach(c => {
                 const benefit = c.code === 'DOSPAGOS' ? '50% ahora + 50% entrega'
-                    : c.code === 'COLEGA' ? '-40% en la agenda de menor valor (2 agendas)' : `-${c.discount}%`;
+                    : c.code === 'COLEGA' ? '-40% en la agenda de menor precio base y sus agregados (2 agendas; sin remeras ni librería)' : `-${c.discount}%`;
                 list.innerHTML += `<li><span class="admin-code">${escapeHtml(c.code)}</span><span class="admin-discount">${benefit}</span></li>`;
             });
             if (!list.innerHTML) list.innerHTML = '<li>No hay códigos promocionales disponibles.</li>';
@@ -1124,8 +1124,16 @@
 
         function getColegaBase() {
             if (cart.length !== 2) return 0;
-            const prices = cart.map(item => Number(item.coursePrice));
-            return prices.every(price => Number.isFinite(price) && price > 0) ? Math.min(...prices) : 0;
+            // Elegir una sola agenda por su precio base; si empatan, por el subtotal elegible menor.
+            // discountableTotal incluye la agenda y sus agregados, nunca remeras ni librería.
+            const candidates = cart.map(item => ({
+                price: Number(item.coursePrice),
+                eligible: Number(item.discountableTotal)
+            }));
+            if (!candidates.every(item => Number.isFinite(item.price) && item.price > 0 &&
+                Number.isFinite(item.eligible) && item.eligible >= item.price)) return 0;
+            candidates.sort((a, b) => a.price - b.price || a.eligible - b.eligible);
+            return candidates[0].eligible;
         }
 
         function invalidateColegaIfNeeded() {
@@ -1189,7 +1197,7 @@
             if (discountAmount > 0) {
                 document.getElementById('discount-row').style.display = 'flex';
                 document.getElementById('discount-label').innerText = appliedDiscount.code === 'COLEGA'
-                    ? 'COLEGA (agenda de menor valor):'
+                    ? 'COLEGA (agenda de menor precio base y agregados):'
                     : 'Descuento (agenda y agregados):';
                 document.getElementById('cart-discount').innerText = `-$${discountAmount.toLocaleString('es-AR')} (${appliedDiscount.percent}%)`;
             } else {
@@ -1234,7 +1242,7 @@
             if (appliedDiscount.code === 'COLEGA') {
                 const msg = document.getElementById('coupon-msg');
                 msg.innerText = discountAmount > 0
-                    ? `Código COLEGA aplicado: 40% sobre la agenda de menor valor ($${couponBase.toLocaleString('es-AR')}). Ahorrás $${discountAmount.toLocaleString('es-AR')}. Los agregados, remeras y librería no reciben descuento.`
+                    ? `Código COLEGA aplicado: 40% sobre la agenda de menor precio base y sus agregados ($${couponBase.toLocaleString('es-AR')}). Ahorrás $${discountAmount.toLocaleString('es-AR')}. Las remeras y la librería no reciben descuento.`
                     : COLEGA_REQUIREMENT;
                 msg.className = discountAmount > 0 ? 'success-text' : 'error-text';
             } else if (appliedDiscount.percent > 0 && nonDiscountableSubtotal > 0) {
@@ -1361,7 +1369,7 @@
                 text += `Subtotal: $${breakdown.subtotal.toLocaleString('es-AR')}\n`;
                 text += `Código promocional: *${appliedDiscount.code}*\n`;
                 text += appliedDiscount.code === 'COLEGA'
-                    ? `Base con descuento (solo agenda de menor valor, sin agregados): $${breakdown.couponBase.toLocaleString('es-AR')}\n`
+                    ? `Base con descuento (agenda de menor precio base y sus agregados): $${breakdown.couponBase.toLocaleString('es-AR')}\n`
                     : `Base con descuento (agenda y agregados): $${breakdown.couponBase.toLocaleString('es-AR')}\n`;
                 if (breakdown.shirtSubtotal > 0) text += `Remera sin descuento: $${breakdown.shirtSubtotal.toLocaleString('es-AR')}\n`;
                 if (breakdown.stationerySubtotal > 0) text += `Librería sin descuento: $${breakdown.stationerySubtotal.toLocaleString('es-AR')}\n`;
@@ -1391,7 +1399,7 @@
                     code: appliedDiscount.code || '',
                     percent: Number(appliedDiscount.percent || 0),
                     isTwoPayments: Boolean(appliedDiscount.isTwoPayments),
-                    type: appliedDiscount.code === 'COLEGA' ? 'cheapest-agenda-only' : (appliedDiscount.isTwoPayments ? 'two-payments' : 'percentage'),
+                    type: appliedDiscount.code === 'COLEGA' ? 'cheapest-agenda-with-addons' : (appliedDiscount.isTwoPayments ? 'two-payments' : 'percentage'),
                     discountAmount: breakdown.discountAmount,
                     discountBase: breakdown.couponBase,
                     validThrough: ''
