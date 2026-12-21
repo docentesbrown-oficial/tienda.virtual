@@ -1,0 +1,107 @@
+TIENDA DOCENTES BROWN · CALIFICADORES 2027
+==========================================
+
+1. INSTALACIÓN (GitHub Pages / repositorio actual)
+
+• Hacé una copia de seguridad de tu repositorio actual antes de subir esta versión.
+• Descomprimí el ZIP. Subí index.html y tienda.js a la raíz de la rama publicada,
+  reemplazando index.html. Mantené google1da0df38ecfe696a.html (verificación de Google).
+• NO hace falta reinstalar dependencias, Google Apps Script ni cambiar enlaces de WhatsApp.
+• Podés quitar de la rama publicada los HTML antiguos y modal-calificador-2027.js
+  si ya no los usás. Conservá una copia fuera de la rama publicada.
+• Si GitHub Pages publica otra carpeta (p. ej. /docs), poné ambos archivos allí.
+  Guardalos en el mismo directorio. LEEME.txt no es necesario para la web.
+• Esperá a que termine el despliegue y recargá la página (Ctrl+F5 o Cmd+Shift+R).
+
+2. CATÁLOGO
+
+La página toma los valores en vivo de la pestaña APP de tu archivo Presupuesto Agenda.xlsx
+(hoja gid 885679872):
+https://docs.google.com/spreadsheets/d/1X9T964wGiCFp5RvQxzWNBUjNi0WtFjf_/edit?gid=885679872#gid=885679872
+
+Se conservaron el enlace CSV publicado original, que ya devuelve la estructura nueva,
+y el enlace de exportación CSV de la misma hoja como alternativa. Ambos se verificaron.
+No hace falta publicar nuevamente si esos endpoints siguen funcionando.
+No se incluyen precios de respaldo fijos: si falla APP o cambia su estructura, la compra
+queda deshabilitada para evitar cobrar incorrectamente.
+
+No cambies los encabezados ni el orden de las 14 columnas A:N:
+A/B   Cursos A4 y precio A4.
+C/D   Temáticas y precio de temática (para AMBOS tamaños).
+E/F   Adicionales A4 y precio A4.
+G/H   Código promocional y descuento (ej. 20% o 0,20; DOSPAGOS = 0).
+I/J   Cursos A5 y precio A5.
+K/L   Adicionales A5 y precio.
+M/N   Interiores A5 y precio interior A5.
+
+Podés añadir, quitar o actualizar filas debajo de cada par. Una opción de venta requiere
+un nombre y un precio numérico; los precios cero explícitos están permitidos para temáticas,
+interiores y adicionales. Los cursos deben tener precio mayor a 0.
+El precio de Hojas en Blanco se interpreta por hoja; se pide una cantidad entera positiva.
+
+La compra comienza eligiendo A4/A5, luego cantidad de cursos, temática, modelo de tapa
+(si existen imágenes), interior solo para A5 y adicionales propios del tamaño.
+No se venden remeras ni artículos de librería. Los adicionales del calificador se conservan.
+
+3. IMÁGENES DE TAPAS
+
+Las imágenes se siguen cargando desde el mismo Apps Script y carpeta de Drive originales.
+La hoja APP determina cuáles temáticas se venden; los archivos de Drive solo ilustran o
+permiten elegir cada modelo disponible de dichas temáticas. Los modelos numerados 1/2
+se mantienen como alternativas, igual que en la tienda anterior.
+
+Se incluyeron equivalencias para los nombres históricos: Ed. Física = Educación Física;
+Literatura = Lengua y Literatura; Madres de la Plaza = Madres; Paisajes = Paisajes Argentinos.
+No se ofrecen temáticas presentes únicamente en Drive.
+Para nuevos temas, nombrá las imágenes en Drive como la temática de APP seguida, si corresponde,
+por un número (ej. «Contable 1.png» y «Contable 2.png»).
+Si no hay fotos asociadas, el usuario puede comprar la temática y coordinar el modelo por
+WhatsApp. Al revisar, Mandalas, Ni una Menos y Contable no tenían imágenes con nombres coincidentes.
+
+4. DESCUENTOS
+
+Los códigos vigentes y sus porcentajes se leen de G/H de APP, sin lista fija en el código.
+En la base actual: DOSPAGOS, JUEGO, FINDEDB y PREVENTA.
+• PREVENTA: solo descuenta el subtotal de A5 (incluidos sus adicionales). Si el carrito es mixto,
+  A4 conserva el precio normal. Si no hay A5, se rechaza el código.
+• DOSPAGOS: 50% ahora y el resto al entregar, tal como estaba configurado.
+• Resto de códigos: porcentaje de APP sobre ambos tamaños y sus adicionales. No se acumulan códigos.
+• COLEGA no está vigente porque ya no figura en APP. Si volviera a agregarse, conserva su regla
+  histórica de exactamente dos calificadores y descuento sobre el de menor precio base.
+
+La gestión del catálogo y promociones pasa por la pestaña APP: el pie enlaza al archivo original.
+Se eliminó el antiguo acceso admin con contraseña incluida en el HTML y el popup de agosto vencido.
+Los códigos publicados en el CSV pueden ser consultados por quien tenga acceso a ese CSV;
+la web no constituye un sistema de autorización ni validación de precios en servidor.
+
+5. PEDIDOS Y WHATSAPP (sin modificación de la base de pedidos)
+
+Se mantiene el mismo Web App y su método POST, el mismo ID de pedido, destinatario de WhatsApp,
+los datos personales, la entrega ANDREANI/ISFD 41, los cupones, totales y división de pagos.
+Se añade el tamaño, temática, modelo de tapa e interior A5 al mensaje, manteniendo el formato anterior.
+Los datos se envían también al Web App con la estructura compatible de 29 columnas existente:
+• «Opción de cursos» incluye el tamaño.
+• «Tapa elegida» incluye temática, modelo de tapa e interior si corresponde.
+• «Agregados elegidos» y demás columnas de importes conservan su uso.
+• Si se compran varios calificadores, se numeran los datos para poder asociarlos.
+• Se conserva el mensaje de WhatsApp completo.
+Las antiguas columnas de remeras siguen en la base para no romper ni borrar los pedidos históricos;
+en pedidos nuevos no se compran remeras y los importes son cero. No se cambió la hoja Pedidos.
+No ejecutes initializePedidosSheet() ni reemplaces el Web App que ya funciona.
+
+6. PRUEBAS REALIZADAS Y PRUEBA FINAL RECOMENDADA
+
+Se descargaron y comprobaron los dos CSV en vivo y la respuesta de la galería original.
+Se verificó la lógica JavaScript con datos reales: A4/A5, 23 temáticas, 3 interiores,
+precios, hojas por cantidad, descuentos y pedido mixto; se simuló el envío a WhatsApp y se
+comprobó que el backend original genera una fila compatible de 29 columnas. No se envió
+ningún pedido real ni se modificó la hoja APP o Pedidos. El navegador local de pruebas no pudo
+iniciarse, por lo que falta la verificación visual/interactiva completa en la web publicada.
+
+Antes de difundir: en la web publicada, comprá como prueba un A4 y un A5, aplicá PREVENTA
+(y DOSPAGOS en otra prueba), verificá los totales, elegí entrega y confirmá. Comprobá que el ID,
+los tamaños, interior y totales coincidan con la fila en Pedidos y el mensaje de WhatsApp.
+Esta última acción sí registra un pedido, así que usá un nombre de prueba que puedas identificar.
+
+El mecanismo de registro anterior envía el pedido de manera asíncrona antes de abrir WhatsApp;
+que el navegador lo ponga en cola no confirma que Apps Script haya guardado la fila.
