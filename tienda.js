@@ -101,18 +101,41 @@ function selectCover(button){const match=themeCovers($('input-tema').value)[Numb
 function createSelect(label,id,items,placeholder,onChange='updateTotal()'){
     return `<div class="form-group"><label class="section-title" style="display:block" for="input-${id}">${label} <span style="color:var(--danger-red)">*</span></label><div class="select-wrapper"><select id="input-${id}" onchange="${onChange}"><option value="" disabled selected>${esc(placeholder)}</option>${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}${x.price>0?' · '+money(x.price):''}</option>`).join('')}</select></div></div>`;
 }
+const WEEK_WITH_CALENDAR = 'semana abierta con calendario';
+const WEEK_COURSE_LIMIT = 10;
+function isWeekWithCalendar(name){return norm(name)===WEEK_WITH_CALENDAR;}
+function courseCount(name){
+    const match=norm(name).match(/^(\d+)(?: cursos?)?$/);
+    return match?Number(match[1]):NaN;
+}
+function weekCourseAllowed(name){const count=courseCount(name);return Number.isSafeInteger(count)&&count>0&&count<=WEEK_COURSE_LIMIT;}
+function weekCalendarSelected(){
+    if(selectedSize!=='A5'||!CATALOG?.A5)return false;
+    return [...document.querySelectorAll('#group-agenda input[type="checkbox"]:checked')].some(box=>isWeekWithCalendar(CATALOG.A5.addons[Number(box.dataset.index)]?.name));
+}
+function syncCourseLimit(){
+    const select=$('input-base'), note=$('course-limit-note');if(!select)return;
+    const limited=weekCalendarSelected(), wasInvalid=limited&&select.value&&!weekCourseAllowed(select.value);
+    for(const option of select.options){if(option.value)option.disabled=limited&&!weekCourseAllowed(option.value);}
+    if(wasInvalid)select.value='';
+    if(note){
+        note.hidden=!limited;
+        note.textContent=limited?(wasInvalid?'Semana Abierta con Calendario admite hasta 10 cursos. Volvé a elegir la cantidad de cursos.':'Con Semana Abierta con Calendario, el máximo es de 10 cursos.') : '';
+    }
+}
 function renderConfigForm(size){
     const cat=CATALOG[size], fields=$('dynamic-fields');
     $('modal-title').textContent='Calificador '+size;
     fields.innerHTML=createSelect('Cantidad de cursos','base',cat.courses,'Seleccioná la cantidad de cursos…')
+      +(size==='A5'?'<p id="course-limit-note" class="section-helper" role="status" hidden></p>':'')
       +createSelect('Temática','tema',CATALOG.themes,'Seleccioná una temática…','handleThemeSelection()')
       +`<div id="cover-gallery-status" class="cover-gallery-status" role="status"></div><div id="cover-gallery" class="cover-grid"></div>`
       +(size==='A5'?createSelect('Diseño interior','interior',CATALOG.interiors,'Seleccioná el interior…'):'')
-      +`<div class="form-group"><div class="section-title">Adicionales</div><p class="section-helper">Seleccioná los adicionales que quieras sumar. Si no necesitás ninguno, dejalos sin marcar.</p><div class="checkbox-list" id="group-agenda">${cat.addons.map((a,i)=>{const isSheets=norm(a.name)==='hojas en blanco';return `<div class="checkbox-item-wrapper"><label class="checkbox-item" for="addon-${i}"><input id="addon-${i}" type="checkbox" data-index="${i}" onchange="toggleAddon(this)"><span>${esc(a.name)}</span><span class="checkbox-price">${money(a.price)}${isSheets?' / hoja':''}</span></label>${isSheets?`<div class="qty-input-wrapper" id="qty-wrap-${i}"><label for="qty-${i}">Cantidad de hojas</label><input id="qty-${i}" class="qty-input" type="number" min="1" step="1" value="10" inputmode="numeric" oninput="updateTotal()"></div>`:''}</div>`;}).join('')||'<p class="empty-options-note">No hay adicionales disponibles.</p>'}</div></div>`;
+      +`<div class="form-group"><div class="section-title">Adicionales</div><p class="section-helper">Seleccioná los adicionales que quieras sumar. Si no necesitás ninguno, dejalos sin marcar.</p><div class="checkbox-list" id="group-agenda">${cat.addons.map((a,i)=>{const isSheets=norm(a.name)==='hojas en blanco';return `<div class="checkbox-item-wrapper"><label class="checkbox-item" for="addon-${i}"><input id="addon-${i}" type="checkbox" data-index="${i}" onchange="toggleAddon(this)"><span>${esc(a.name)}${size==='A5'&&isWeekWithCalendar(a.name)?'<small style="display:block;color:var(--text-secondary);font-size:.8rem;margin-top:3px">Hasta 10 cursos</small>':''}</span><span class="checkbox-price">${money(a.price)}${isSheets?' / hoja':''}</span></label>${isSheets?`<div class="qty-input-wrapper" id="qty-wrap-${i}"><label for="qty-${i}">Cantidad de hojas</label><input id="qty-${i}" class="qty-input" type="number" min="1" step="1" value="10" inputmode="numeric" oninput="updateTotal()"></div>`:''}</div>`;}).join('')||'<p class="empty-options-note">No hay adicionales disponibles.</p>'}</div></div>`;
     selectedCover=''; updateTotal();
 }
 function handleThemeSelection(){selectedCover='';renderCoverGallery();updateTotal();}
-function toggleAddon(box){const wrap=$('qty-wrap-'+box.dataset.index);if(wrap)wrap.classList.toggle('show',box.checked);updateTotal();}
+function toggleAddon(box){const wrap=$('qty-wrap-'+box.dataset.index);if(wrap)wrap.classList.toggle('show',box.checked);syncCourseLimit();updateTotal();}
 function openConfigModal(size){if(!CATALOG||!CATALOG[size])return;selectedSize=size;renderConfigForm(size);$('config-modal').classList.add('active');document.body.style.overflow='hidden';$('config-form').scrollTop=0;}
 function closeConfigModal(){$('config-modal').classList.remove('active');document.body.style.overflow='';}
 function openCartModal(){renderCartItems();$('cart-modal-view').classList.add('active');document.body.style.overflow='hidden';}
@@ -129,6 +152,7 @@ function selection(){
         if(!Number.isSafeInteger(quantity)||quantity<1||!Number.isSafeInteger(Math.round(item.price*quantity))){error=error||'Ingresá una cantidad válida de hojas';continue;}
         addons.push({name:item.name,quantity,unitPrice:item.price,subtotal:item.price*quantity});
     }
+    if(selectedSize==='A5'&&addons.some(a=>isWeekWithCalendar(a.name))&&(!course||!weekCourseAllowed(course.name)))error='Elegí hasta 10 cursos para Semana Abierta con Calendario.';
     // Si en APP se asigna un precio a la temática o al interior, se registra asimismo como adicional para conservar las cuentas históricas.
     const charges=[...addons];
     if(theme?.price>0)charges.push({name:'Temática: '+theme.name,quantity:1,unitPrice:theme.price,subtotal:theme.price});
