@@ -1,6 +1,15 @@
 TIENDA DOCENTES BROWN · CALIFICADORES 2027
 ==========================================
 
+ACTUALIZACIÓN 22/12/2026 — LÍMITE DE 10 CURSOS
+• Reemplazá index.html y tienda.js en el repositorio publicado. El index incluye una nueva versión
+  en la URL del JavaScript para evitar reutilizar la copia anterior que pudiera estar en caché.
+• El adicional se llama actualmente «Semana a la Vista con Calendario» en APP. Se reconocen
+  ese nombre y «Semana Abierta con Calendario». En A5, al seleccionarlo, desaparecen los cursos
+  que superan 10. Si habías elegido más de 10, se vacía esa elección y se pide volver a elegir.
+  Al quitar el adicional, vuelven todos los cursos. A4 permanece igual.
+• No se modifican las planillas, el Apps Script, la galería ni los códigos de descuento.
+
 1. INSTALACIÓN (GitHub Pages / repositorio actual)
 
 • Hacé una copia de seguridad de tu repositorio actual antes de subir esta versión.

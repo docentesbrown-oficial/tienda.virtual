@@ -98,29 +98,47 @@ function renderCoverGallery(){
     updateTotal();
 }
 function selectCover(button){const match=themeCovers($('input-tema').value)[Number(button.dataset.index)];if(!match)return;selectedCover=match.name;document.querySelectorAll('.cover-option').forEach(b=>{const on=b===button;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});updateTotal();}
-function createSelect(label,id,items,placeholder,onChange='updateTotal()'){
-    return `<div class="form-group"><label class="section-title" style="display:block" for="input-${id}">${label} <span style="color:var(--danger-red)">*</span></label><div class="select-wrapper"><select id="input-${id}" onchange="${onChange}"><option value="" disabled selected>${esc(placeholder)}</option>${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}${x.price>0?' · '+money(x.price):''}</option>`).join('')}</select></div></div>`;
+function selectOptions(items,placeholder){
+    return `<option value="" disabled selected>${esc(placeholder)}</option>`+items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}${x.price>0?' · '+money(x.price):''}</option>`).join('');
 }
-const WEEK_WITH_CALENDAR = 'semana abierta con calendario';
+function createSelect(label,id,items,placeholder,onChange='updateTotal()'){
+    return `<div class="form-group"><label class="section-title" style="display:block" for="input-${id}">${label} <span style="color:var(--danger-red)">*</span></label><div class="select-wrapper"><select id="input-${id}" onchange="${onChange}">${selectOptions(items,placeholder)}</select></div></div>`;
+}
+// Ambos nombres comerciales utilizados en la pestaña APP corresponden al mismo adicional.
+const WEEK_CALENDAR_NAMES = new Set(['semana abierta con calendario','semana a la vista con calendario']);
 const WEEK_COURSE_LIMIT = 10;
-function isWeekWithCalendar(name){return norm(name)===WEEK_WITH_CALENDAR;}
+function isWeekWithCalendar(name){return WEEK_CALENDAR_NAMES.has(norm(name));}
 function courseCount(name){
     const match=norm(name).match(/^(\d+)(?: cursos?)?$/);
     return match?Number(match[1]):NaN;
 }
 function weekCourseAllowed(name){const count=courseCount(name);return Number.isSafeInteger(count)&&count>0&&count<=WEEK_COURSE_LIMIT;}
-function weekCalendarSelected(){
-    if(selectedSize!=='A5'||!CATALOG?.A5)return false;
-    return [...document.querySelectorAll('#group-agenda input[type="checkbox"]:checked')].some(box=>isWeekWithCalendar(CATALOG.A5.addons[Number(box.dataset.index)]?.name));
+function selectedWeekCalendar(){
+    if(selectedSize!=='A5'||!CATALOG?.A5)return null;
+    for(const box of document.querySelectorAll('#group-agenda input[type="checkbox"]:checked')){
+        const addon=CATALOG.A5.addons[Number(box.dataset.index)];
+        if(isWeekWithCalendar(addon?.name))return addon;
+    }
+    return null;
 }
 function syncCourseLimit(){
-    const select=$('input-base'), note=$('course-limit-note');if(!select)return;
-    const limited=weekCalendarSelected(), wasInvalid=limited&&select.value&&!weekCourseAllowed(select.value);
-    for(const option of select.options){if(option.value)option.disabled=limited&&!weekCourseAllowed(option.value);}
-    if(wasInvalid)select.value='';
+    const select=$('input-base'), note=$('course-limit-note');
+    if(!select||!CATALOG?.[selectedSize])return;
+    const week=selectedWeekCalendar(), limited=Boolean(week);
+    const oldValue=select.value;
+    const courses=CATALOG[selectedSize].courses.filter(c=>!limited||weekCourseAllowed(c.name));
+    const flag=limited?'yes':'no';
+    const invalid=Boolean(oldValue&&!courses.some(c=>c.name===oldValue));
+    // Reconstruir la lista: los cursos incompatibles desaparecen, no quedan solo deshabilitados.
+    if(select.dataset.weekLimit!==flag){
+        select.innerHTML=selectOptions(courses,'Seleccioná la cantidad de cursos…');
+        select.dataset.weekLimit=flag;
+        select.value=invalid?'':oldValue;
+    } else if(invalid) select.value='';
     if(note){
         note.hidden=!limited;
-        note.textContent=limited?(wasInvalid?'Semana Abierta con Calendario admite hasta 10 cursos. Volvé a elegir la cantidad de cursos.':'Con Semana Abierta con Calendario, el máximo es de 10 cursos.') : '';
+        if(limited)note.textContent=invalid?`${week.name}: máximo 10 cursos. Volvé a elegir la cantidad.`:`${week.name}: máximo 10 cursos.`;
+        else note.textContent='';
     }
 }
 function renderConfigForm(size){
@@ -135,7 +153,7 @@ function renderConfigForm(size){
     selectedCover=''; updateTotal();
 }
 function handleThemeSelection(){selectedCover='';renderCoverGallery();updateTotal();}
-function toggleAddon(box){const wrap=$('qty-wrap-'+box.dataset.index);if(wrap)wrap.classList.toggle('show',box.checked);syncCourseLimit();updateTotal();}
+function toggleAddon(box){const wrap=$('qty-wrap-'+box.dataset.index);if(wrap)wrap.classList.toggle('show',box.checked);updateTotal();}
 function openConfigModal(size){if(!CATALOG||!CATALOG[size])return;selectedSize=size;renderConfigForm(size);$('config-modal').classList.add('active');document.body.style.overflow='hidden';$('config-form').scrollTop=0;}
 function closeConfigModal(){$('config-modal').classList.remove('active');document.body.style.overflow='';}
 function openCartModal(){renderCartItems();$('cart-modal-view').classList.add('active');document.body.style.overflow='hidden';}
@@ -152,7 +170,8 @@ function selection(){
         if(!Number.isSafeInteger(quantity)||quantity<1||!Number.isSafeInteger(Math.round(item.price*quantity))){error=error||'Ingresá una cantidad válida de hojas';continue;}
         addons.push({name:item.name,quantity,unitPrice:item.price,subtotal:item.price*quantity});
     }
-    if(selectedSize==='A5'&&addons.some(a=>isWeekWithCalendar(a.name))&&(!course||!weekCourseAllowed(course.name)))error='Elegí hasta 10 cursos para Semana Abierta con Calendario.';
+    const week=selectedWeekCalendar();
+    if(week&&(!course||!weekCourseAllowed(course.name)))error=`Elegí hasta 10 cursos para ${week.name}.`;
     // Si en APP se asigna un precio a la temática o al interior, se registra asimismo como adicional para conservar las cuentas históricas.
     const charges=[...addons];
     if(theme?.price>0)charges.push({name:'Temática: '+theme.name,quantity:1,unitPrice:theme.price,subtotal:theme.price});
@@ -160,7 +179,7 @@ function selection(){
     const total=(course?.price||0)+charges.reduce((sum,a)=>sum+a.subtotal,0);
     return {course,theme,interior,addons,charges,total,error};
 }
-function updateTotal(){const s=selection();$('modal-price').textContent=money(s.total);$('btn-add-cart').disabled=Boolean(s.error);$('btn-add-cart').textContent=s.error?'Completá las opciones…':'Agregar al Pedido';$('validation-msg').textContent=s.error||'';}
+function updateTotal(){syncCourseLimit();const s=selection();$('modal-price').textContent=money(s.total);$('btn-add-cart').disabled=Boolean(s.error);$('btn-add-cart').textContent=s.error?'Completá las opciones…':'Agregar al Pedido';$('validation-msg').textContent=s.error||'';}
 function addToCart(){
     const s=selection();if(s.error){updateTotal();return;}
     const size=selectedSize,details=[`Tamaño: ${size}`,`${s.course.name} (${money(s.course.price)})`,`Temática: ${s.theme.name}${s.theme.price?' ('+money(s.theme.price)+')':''}`];
@@ -235,6 +254,7 @@ function removeFromCart(index){cart.splice(index,1);invalidateCheckoutOrder();re
 
 function sendToWhatsApp(){
     if(!cart.length||orderSubmissionLocked)return;
+    if(cart.some(item=>item.size==='A5'&&item.addons.some(a=>isWeekWithCalendar(a.name))&&!weekCourseAllowed(item.courseOption))){alert('Hay un calificador A5 con el adicional de semana y más de 10 cursos. Quitalo del carrito y volvé a configurarlo.');return;}
     const clientName=$('client-name').value.trim(),clientPhoneRaw=$('client-phone').value.trim(),clientPhoneDigits=normalizePhone(clientPhoneRaw),deliveryEnvio=$('del-envio'),deliveryPresencial=$('del-presencial'),errorMsg=$('data-error-msg');
     if(!clientName||clientPhoneDigits.length<8||(!deliveryEnvio.checked&&!deliveryPresencial.checked)){errorMsg.style.display='block';return;}
     errorMsg.style.display='none';if(revalidateCoupon()){renderCartItems();updateCartBar();alert('Revisá el código promocional antes de confirmar.');return;}
